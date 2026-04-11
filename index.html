@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מי פנוי? 🗓️</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, sans-serif; background: #1a1a2e; color: #eee; padding: 20px; min-height: 100vh; }
+h1 { text-align: center; margin-bottom: 8px; font-size: 1.6em; }
+.subtitle { text-align: center; color: #888; margin-bottom: 24px; font-size: 0.9em; }
+.user-section { background: #16213e; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.user-header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 1.2em; font-weight: bold; }
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.day-header { text-align: center; font-size: 0.75em; color: #888; padding: 4px 0; }
+.day-cell { 
+  background: #0f3460; border-radius: 8px; padding: 8px 4px; text-align: center; cursor: pointer;
+  transition: all 0.2s; user-select: none; min-height: 60px; display: flex; flex-direction: column; justify-content: center;
+}
+.day-cell:hover { background: #1a5276; }
+.day-cell.selected { background: #00b894; color: #fff; }
+.day-cell .date { font-size: 0.85em; font-weight: bold; }
+.day-cell .day-name { font-size: 0.65em; opacity: 0.7; }
+.day-cell.empty { background: transparent; cursor: default; }
+.day-cell.past { opacity: 0.3; pointer-events: none; }
+.save-btn { 
+  display: block; margin: 20px auto; padding: 12px 40px; background: #e94560; color: #fff;
+  border: none; border-radius: 8px; font-size: 1.1em; cursor: pointer; font-weight: bold;
+}
+.save-btn:hover { background: #c73e54; }
+.match-section { background: #16213e; border-radius: 12px; padding: 16px; margin-top: 16px; }
+.match-title { font-size: 1.1em; font-weight: bold; margin-bottom: 12px; text-align: center; }
+.match-day { 
+  display: inline-block; background: #00b894; border-radius: 8px; padding: 8px 16px; margin: 4px; font-weight: bold;
+}
+.no-match { color: #888; text-align: center; }
+footer { text-align: center; color: #555; margin-top: 24px; font-size: 0.8em; }
+</style>
+</head>
+<body>
+<h1>🍽️ מי פנוי לארוחה?</h1>
+<p class="subtitle">סמנו את הימים שאתם פנויים — 20.4 עד 3.5</p>
+<div id="app"></div>
+<script>
+const USERS = ['מתן', 'אדם'];
+const DAYS = ['א\'', 'ב\'', 'ג\'', 'ד\'', 'ה\'', 'ו\'', 'ש\''];
+const START = new Date(2026, 3, 19); // Apr 19 = Sunday
+const END = new Date(2026, 4, 3);   // May 3
+
+function getDates() {
+  const dates = [];
+  let d = new Date(START);
+  while (d <= END) { dates.push(new Date(d)); d.setDate(d.getDate() + 1); }
+  return dates;
+}
+
+function load() {
+  try { return JSON.parse(localStorage.getItem('avail') || '{}'); } catch { return {}; }
+}
+function save(data) { localStorage.setItem('avail', JSON.stringify(data)); }
+
+const data = load();
+const dates = getDates();
+const app = document.getElementById('app');
+
+// Header row
+const headerHTML = '<div class="grid">' + DAYS.map(d => `<div class="day-header">${d}</div>`).join('') + '</div>';
+
+function renderUser(user) {
+  const cells = [];
+  // Pad first day to align with weekday
+  const firstDay = dates[0].getDay(); // 0=Sun
+  for (let i = 0; i < firstDay; i++) cells.push('<div class="day-cell empty"></div>');
+  
+  dates.forEach(d => {
+    const key = `${user}-${d.toISOString().slice(0,10)}`;
+    const sel = data[key] ? 'selected' : '';
+    const dayNum = d.getDate();
+    const monthLabel = d.getMonth() === 3 ? '4' : '5';
+    const dayName = DAYS[d.getDay()];
+    cells.push(`<div class="day-cell ${sel}" data-key="${key}" onclick="toggle(this)"><div class="date">${dayNum}/${monthLabel}</div><div class="day-name">${dayName}</div></div>`);
+  });
+  
+  return `<div class="user-section"><div class="user-header">${user === 'מתן' ? '🧑‍💻' : '🧑‍🎤'} ${user}</div><div class="grid">${cells.join('')}</div></div>`;
+}
+
+function getMatches() {
+  const matches = [];
+  dates.forEach(d => {
+    const k1 = `מתן-${d.toISOString().slice(0,10)}`;
+    const k2 = `אדם-${d.toISOString().slice(0,10)}`;
+    if (data[k1] && data[k2]) matches.push(d);
+  });
+  return matches;
+}
+
+function render() {
+  const matches = getMatches();
+  let matchHTML;
+  if (matches.length === 0) {
+    matchHTML = '<p class="no-match">עדיין אין חפיפה — סמנו ימים! 🤷</p>';
+  } else {
+    matchHTML = matches.map(d => {
+      const dayName = ['א\'','ב\'','ג\'','ד\'','ה\'','ו\'','ש\''][d.getDay()];
+      const label = `${dayName} ${d.getDate()}/${d.getMonth()+1}`;
+      return `<span class="match-day">🎉 ${label}</span>`;
+    }).join('');
+  }
+  
+  app.innerHTML = renderUser('מתן') + renderUser('אדם') + 
+    `<div class="match-section"><div class="match-title">🔥 ימים שמתאימים לשניכם</div>${matchHTML}</div>` +
+    `<button class="save-btn" onclick="doSave()">💾 שמור</button>` +
+    '<footer>בנג׳ו 🎸</footer>';
+}
+
+window.toggle = function(el) {
+  const key = el.dataset.key;
+  data[key] = !data[key];
+  el.classList.toggle('selected');
+  save(data);
+  // Re-render matches
+  const matches = getMatches();
+  const matchSection = document.querySelector('.match-section');
+  let matchHTML;
+  if (matches.length === 0) {
+    matchHTML = '<p class="no-match">עדיין אין חפיפה — סמנו ימים! 🤷</p>';
+  } else {
+    matchHTML = '<div class="match-title">🔥 ימים שמתאימים לשניכם</div>' + matches.map(d => {
+      const dayName = ['א\'','ב\'','ג\'','ד\'','ה\'','ו\'','ש\''][d.getDay()];
+      const label = `${dayName} ${d.getDate()}/${d.getMonth()+1}`;
+      return `<span class="match-day">🎉 ${label}</span>`;
+    }).join('');
+  }
+  matchSection.innerHTML = matchHTML;
+};
+
+window.doSave = function() {
+  save(data);
+  alert('נשמר! ✅');
+};
+
+render();
+</script>
+</body>
+</html>
